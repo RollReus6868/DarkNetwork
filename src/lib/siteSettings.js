@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 // Read once per page load and shared by every component; a missing row means the default.
 export const SETTING_DEFAULTS = {
   new_badge: { enabled: true, days: 30 },   // NEW badge on books added in the last `days` days
+  social_links: { youtube: "" },            // the channel's address; empty = no YouTube button
 };
 
 const EVENT = "site-settings-updated";
@@ -35,6 +36,13 @@ export function useSiteSetting(id) {
     return () => { alive = false; window.removeEventListener(EVENT, refresh); };
   }, [id]);
   return value;
+}
+
+// Social buttons (footer, home page): one with `setting` takes its address from Admin > Cài đặt and
+// is left out while that is empty.
+export function useSocials(list) {
+  const links = useSiteSetting("social_links");
+  return list.map((s) => (s.setting ? { ...s, href: links[s.setting] } : s)).filter((s) => s.href);
 }
 
 // Admin only (row level security): create or replace one setting, then refresh every reader.

@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
 import { Youtube, Facebook, Instagram, Music2 } from "lucide-react";
+import { useSocials } from "@/lib/siteSettings";
 
 const SOCIALS = [
-  { label: "YouTube", icon: Youtube, href: "https://youtube.com" },
+  { label: "YouTube", icon: Youtube, setting: "youtube" },   // address set in Admin > Cài đặt
   { label: "Facebook", icon: Facebook, href: "https://facebook.com" },
   { label: "Instagram", icon: Instagram, href: "https://instagram.com" },
   { label: "TikTok", icon: Music2, href: "https://tiktok.com" },
@@ -18,6 +19,7 @@ function PinterestIcon(props) {
 }
 
 export default function Footer() {
+  const socials = useSocials(SOCIALS);
   return (
     <footer className="bg-black border-t border-border mt-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -32,7 +34,7 @@ export default function Footer() {
               historical insight, and premium biblical education.
             </p>
             <div className="flex gap-3 mt-5">
-              {SOCIALS.map((s) => (
+              {socials.map((s) => (
                 <a
                   key={s.label}
                   href={s.href}

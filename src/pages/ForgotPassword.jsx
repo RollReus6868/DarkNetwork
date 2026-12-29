@@ -6,22 +6,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mail, ArrowLeft, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import GuestCheckoutHint from "@/components/site/GuestCheckoutHint";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [failed, setFailed] = useState(false);   // the email could not be sent at all
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setFailed(false);
     try {
+      // an address without an account also answers "sent"; an error means no email went out
       await base44.auth.resetPasswordRequest(email);
+      setSent(true);
     } catch {
-      // Always show success regardless
+      setFailed(true);
     } finally {
       setLoading(false);
-      setSent(true);
     }
   };
 
@@ -38,10 +42,16 @@ export default function ForgotPassword() {
     >
       {sent ? (
         <p className="text-sm text-foreground text-center">
-          If an account exists with that email, you'll receive a password reset link shortly.
+          If an account exists with that email, you&apos;ll receive a password reset link shortly.
+          Nothing after a few minutes? Check your spam folder, or <Link to="/contact" className="font-semibold underline underline-offset-4">contact us</Link> and we&apos;ll help.
         </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          {failed && (
+            <div role="alert" className="p-3 rounded-lg bg-destructive/10 text-red-300 text-sm">
+              We couldn&apos;t send the email right now. Please <Link to="/contact" className="font-semibold underline underline-offset-4">contact us</Link> and we&apos;ll help you get back in.
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="email">Email address</Label>
             <div className="relative">
@@ -71,6 +81,7 @@ export default function ForgotPassword() {
           </Button>
         </form>
       )}
+      <GuestCheckoutHint always />
     </AuthLayout>
   );
 }

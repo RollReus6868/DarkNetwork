@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { LogIn, Mail } from "lucide-react";
+import { LogIn, Zap } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-// Shown when a visitor who is not signed in starts a purchase (see useEbookCheckout).
+// Shown when a visitor who is not signed in starts a purchase (see useEbookCheckout). Buying as a guest
+// comes first: buyers were lost at "log in" (forgotten passwords) with books in their cart.
 export default function CheckoutChoiceDialog() {
   const [pending, setPending] = useState(null);
 
@@ -23,24 +24,25 @@ export default function CheckoutChoiceDialog() {
         <DialogHeader>
           <DialogTitle className="font-heading text-2xl">How would you like to check out?</DialogTitle>
           <DialogDescription>
-            We recommend an account: your ebooks stay in your library and you can download them again anytime, on any device.
+            No account needed: pay, and your download page opens right away.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 pt-2">
           <button
-            onClick={() => answer("login")}
+            onClick={() => answer("guest")}
             className="btn-gold w-full px-6 py-3.5 rounded uppercase text-sm tracking-wide flex items-center justify-center gap-2"
+          >
+            <Zap className="w-4 h-4" /> Continue as guest
+          </button>
+          <button
+            onClick={() => answer("login")}
+            className="w-full border border-border px-6 py-3.5 rounded uppercase text-sm font-semibold tracking-wide flex items-center justify-center gap-2 hover:border-primary hover:text-primary transition-colors"
           >
             <LogIn className="w-4 h-4" /> Log in or create account
           </button>
-          <button
-            onClick={() => answer("guest")}
-            className="w-full border border-border px-6 py-3.5 rounded uppercase text-sm font-semibold tracking-wide flex items-center justify-center gap-2 hover:border-primary hover:text-primary transition-colors"
-          >
-            <Mail className="w-4 h-4" /> Continue as guest
-          </button>
           <p className="text-xs text-muted-foreground text-center">
-            As a guest, your download page opens right after payment. Save its link (it is also in your payment receipt).
+            Guests: save the link of your download page (it is also in your payment receipt). We recommend a free
+            account to keep your ebooks in one library; you can also create it after you pay.
           </p>
         </div>
       </DialogContent>

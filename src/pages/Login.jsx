@@ -8,6 +8,7 @@ import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import GuestCheckoutHint from "@/components/site/GuestCheckoutHint";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -100,7 +101,7 @@ export default function Login() {
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <Link to="/forgot-password" className="text-xs text-primary hover:underline">
+            <Link to={"/forgot-password" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "")} className="text-xs text-primary hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -129,6 +130,7 @@ export default function Login() {
           )}
         </Button>
       </form>
+      <GuestCheckoutHint />
     </AuthLayout>
   );
 }

@@ -1,5 +1,5 @@
 // Visitor statistics: Google Analytics (full reports on analytics.google.com) and the site's
-// own counter (shown in the DN Product Studio tool). The owner's own visits are not counted.
+// own counter (shown in the DN Product Studio tool). The owner's own visits and crawlers are not counted.
 // The site's counter keeps no IP address and no personal data: random visitor / session ids kept
 // in the browser, the country code Cloudflare already knows, where the visit came from, how long
 // pages stayed on screen, and which ebooks went into the cart.
@@ -12,6 +12,12 @@ const GA_ID = "G-0EV862YX9Q";
 const API = import.meta.env.VITE_SUPABASE_URL;
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const SESSION_MS = 30 * 60 * 1000; // a new visit after 30 minutes without activity, like Google Analytics
+
+// Crawlers that open pages in a real browser and say so (Googlebot, bingbot, AhrefsBot, Meta's
+// "meta-webindexer ... crawler") or a scripted browser: not visitors, so nothing is recorded.
+// "[^u]bot": CUBOT is a phone brand. No look-behind here: older iPhones cannot parse it.
+const BOT_UA = /[^u]bot\b|crawler|spider|indexer|slurp|facebookexternalhit|headless|lighthouse/i;
+const isBot = typeof navigator !== "undefined" && (navigator.webdriver === true || BOT_UA.test(navigator.userAgent));
 
 let gaLoaded = false;
 function loadGoogleAnalytics() {
@@ -103,7 +109,7 @@ if (typeof document !== "undefined") document.addEventListener("visibilitychange
 export default function Analytics() {
   const { pathname } = useLocation();
   const { user, isLoadingAuth } = useAuth();
-  const skip = isLoadingAuth || user?.role === "admin";
+  const skip = isBot || isLoadingAuth || user?.role === "admin";
 
   useEffect(() => {
     flushEngagement(); // the page being left

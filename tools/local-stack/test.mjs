@@ -445,6 +445,24 @@ assert.deepEqual([an.funnel.book_views, an.funnel.add_to_cart, an.funnel.checkou
 assert.deepEqual(an.checkouts.find((c) => c.items.length === 2).status, "refunded");
 assert.deepEqual([an.books.find((b) => b.id === e1.id).add_to_cart, an.realtime.users_30m, an.subscribers.total], [1, 3, 1]);
 assert.equal((await tool({ action: "analytics", days: 5 })).days_range, 7, "only 7 / 28 / 90 days");
+// crawlers: a visit from nowhere that opened one page and left within a second is not a visitor (once it is
+// over 30 minutes old). A visitor who came through a link, stayed, or opened a second page still counts.
+const statsBefore = await tool({ action: "analytics", days: 28 });
+const beforeTraffic = await tool({ action: "traffic" });
+const longAgo = new Date(Date.now() - 45 * 60 * 1000).toISOString();
+const visit = (sid, extra = {}) => service.PageView.create({ path: "/faq", visitor_id: `v-${sid}`, session_id: sid, country: "US", created_date: longAgo, ...extra });
+for (let i = 0; i < 20; i++) await visit(`crawler${i}`);
+await visit("just-now", { created_date: new Date().toISOString() });
+await visit("bounced", { referrer: "https://www.google.com/" });
+await visit("stayed");
+await service.SiteEvent.create({ name: "engage", visitor_id: "v-stayed", session_id: "stayed", path: "/faq", value: 2000 });
+await visit("two-pages"); await visit("two-pages", { path: "/books" });
+const statsAfter = await tool({ action: "analytics", days: 28 });
+assert.deepEqual([statsAfter.summary.users - statsBefore.summary.users, statsAfter.summary.sessions - statsBefore.summary.sessions, statsAfter.summary.views - statsBefore.summary.views], [4, 4, 5]);
+assert.equal(statsAfter.summary.new_users - statsBefore.summary.new_users, 4);
+assert.equal((await tool({ action: "traffic" })).summary.views_30d - beforeTraffic.summary.views_30d, 5);
+assert.equal((await service.PageView.filter({ path: "/faq" })).length, 24, "nothing is deleted");
+assert.deepEqual((await anon.HumanPageView.list()), [], "visitors cannot read it either");
 const rpc = await fetch(`${URL_}/rest/v1/rpc/tool_analytics`, { method: "POST", body: "{}",
   headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, "Content-Type": "application/json" } });
 assert.ok(!rpc.ok, "visitors cannot call the statistics function");

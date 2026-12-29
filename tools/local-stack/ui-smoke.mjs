@@ -348,7 +348,7 @@ await visitor.locator(".badge-new").first().waitFor();
 await visitor.shot("books_new_badge");
 await owner.getByRole("tab", { name: "Cài đặt" }).click();
 await owner.getByRole("switch").click();
-await owner.getByRole("button", { name: "Lưu" }).click();
+await owner.getByRole("button", { name: "Lưu", exact: true }).click();
 await owner.getByText("Đã lưu cài đặt").first().waitFor();
 await owner.shot("admin_settings_off");
 // count right away and again once everything has loaded: a switched-off badge must not even flash
@@ -358,8 +358,89 @@ assert.equal(await visitor.locator(".badge-new").count(), 0, "badge switched off
 await visitor.waitForLoadState("networkidle");
 assert.equal(await visitor.locator(".badge-new").count(), 0, "badge switched off");
 await owner.getByRole("switch").click();
-await owner.getByRole("button", { name: "Lưu" }).click();
+await owner.getByRole("button", { name: "Lưu", exact: true }).click();
 await owner.getByText("Đã lưu cài đặt").first().waitFor();
+
+// ---- Admin > Cài đặt: the YouTube button leads where the owner says, and is hidden while there is no address
+{
+  const p = await open(1440, 900);
+  const yt = p.getByRole("contentinfo").getByRole("link", { name: "YouTube" });
+  await p.goto(`${SITE}/`);
+  await p.getByRole("contentinfo").getByRole("link", { name: "Facebook" }).waitFor();
+  await p.waitForLoadState("networkidle");
+  assert.equal(await p.getByRole("link", { name: "YouTube", exact: true }).count(), 0, "no address yet: no button");
+  const box = owner.getByLabel("Link kênh YouTube");
+  const saveLink = owner.getByRole("button", { name: "Lưu link" });
+  for (const bad of ["https://evil.example/@x", "javascript:alert(1)", "https://youtube.com"]) {
+    await box.fill(bad);
+    assert.ok(await saveLink.isDisabled(), `refused: ${bad}`);
+  }
+  await box.fill("youtube.com/@My-Channel");
+  await saveLink.click();
+  await owner.getByText("Đã lưu link YouTube").first().waitFor();
+  await owner.shot("admin_settings_youtube");
+  await p.reload();
+  await yt.waitFor();
+  const links = await p.getByRole("link", { name: "YouTube", exact: true }).evaluateAll((els) => els.map((e) => e.href));
+  assert.deepEqual(links, ["https://www.youtube.com/@My-Channel", "https://www.youtube.com/@My-Channel"], "home page and footer");
+  await p.context().close();
+}
+
+// ---- crawlers are not recorded; a normal browser is
+{
+  const views = async (path) => (await db.PageView.filter({ path })).length;
+  const browse = async (userAgent, webdriver, path) => {
+    const ctx = await browser.newContext({ userAgent });
+    await ctx.route((u) => !["127.0.0.1", "localhost"].includes(new URL(u).hostname), (r) => r.fulfill({ status: 200, body: "" }));
+    if (!webdriver) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+    const pg = await ctx.newPage();
+    await pg.goto(`${SITE}${path}`); await pg.waitForLoadState("networkidle"); await pg.waitForTimeout(500);
+    await ctx.close();
+  };
+  const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+  await browse(chrome, false, "/faq");
+  assert.equal(await views("/faq"), 1, "a person is counted");
+  await browse("Mozilla/5.0 (Linux; Android 14; CUBOT NOTE 50) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36", false, "/faq");
+  assert.equal(await views("/faq"), 2, "a CUBOT phone is a person");
+  for (const bot of [
+    `${chrome} (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))`,
+    "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.8127.107 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+    "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/136.0.0.0 Safari/537.36",
+  ]) await browse(bot, false, "/faq");
+  await browse(chrome, true, "/faq");
+  assert.equal(await views("/faq"), 2, "crawlers and scripted browsers are not");
+}
+
+// ---- a buyer stuck at the sign-in pages is led back to buying as a guest
+{
+  const p = await open(390, 844);
+  await p.goto(`${SITE}/login`);
+  await p.getByRole("button", { name: /^Log in/ }).waitFor();
+  assert.equal(await p.getByText("You don't need an account").count(), 0, "no hint for someone who is not buying");
+  await p.goto(`${SITE}/books/${book.slug}`);
+  await p.getByRole("button", { name: /Buy Now/ }).first().click();
+  const order = await p.getByRole("dialog").getByRole("button").allInnerTexts();
+  assert.ok(/guest/i.test(order[0]) && /log in/i.test(order[1]), `guest comes first: ${order}`);
+  await p.getByRole("button", { name: /Log in or create account/ }).click();
+  await p.waitForURL(/\/login\?returnTo=/);
+  await p.getByText("You don't need an account").waitFor();
+  await p.shot("login_hint");
+  await p.getByRole("link", { name: "Forgot password?" }).click();
+  await p.getByLabel("Email address").fill("someone@example.com");
+  // no email can go out: say so instead of promising a link
+  await p.route("**/auth/v1/recover*", (r) => r.fulfill({ status: 400, contentType: "application/json", body: '{"code":400,"error_code":"email_address_not_authorized","msg":"Email address not authorized"}' }));
+  await p.getByRole("button", { name: "Send reset link" }).click();
+  await p.getByRole("alert").getByText("We couldn't send the email right now").waitFor();
+  await p.shot("forgot_failed");
+  await p.unroute("**/auth/v1/recover*");
+  await p.getByRole("button", { name: "Send reset link" }).click();
+  await p.getByText("you'll receive a password reset link shortly").waitFor();
+  await p.getByRole("link", { name: "Go back and continue as guest" }).click();
+  await p.waitForURL(new RegExp(`/books/${book.slug}$`));
+  await p.getByRole("button", { name: /Buy Now/ }).first().waitFor();
+  await p.context().close();
+}
 
 // ---- phone menu: Sign Up / Login is not hidden under the Chat and Donate buttons
 for (const [w, h] of [[375, 667], [390, 844]]) {

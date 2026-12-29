@@ -10,6 +10,7 @@ import VideoLibrary from "@/components/site/VideoLibrary";
 import Testimonials from "@/components/site/Testimonials";
 import { StudyCard, VideoCard, SectionHeading } from "@/components/site/Cards";
 import ProductSlider from "@/components/site/ProductSlider";
+import { useSocials } from "@/lib/siteSettings";
 import { useSiteData } from "@/hooks/useSiteData";
 import { Image } from "@/components/ui/image";
 
@@ -32,13 +33,14 @@ const CATEGORIES = [
 ];
 
 const SOCIALS = [
-  { label: "YouTube", icon: Youtube, href: "https://youtube.com" },
+  { label: "YouTube", icon: Youtube, setting: "youtube" },   // address set in Admin > Cài đặt
   { label: "Facebook", icon: Facebook, href: "https://facebook.com" },
   { label: "Instagram", icon: Instagram, href: "https://instagram.com" },
   { label: "TikTok", icon: Music2, href: "https://tiktok.com" },
 ];
 
 export default function Home() {
+  const socials = useSocials(SOCIALS);
   const { ebookCatalog, studies, videos, ebooks, products, testimonials, siteContent, membershipStats, heroSlides, loading } = useSiteData();
 
   // Items flagged "featured" in Admin come first; the rest fill remaining slots.
@@ -288,7 +290,7 @@ export default function Home() {
           <h2 className="font-heading text-3xl md:text-4xl font-bold mb-3 drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]">Follow the Journey</h2>
           <p className="text-muted-foreground mb-8">Join hundreds of thousands across the Dark Network channels.</p>
           <div className="flex justify-center gap-4">
-            {SOCIALS.map((s) => (
+            {socials.map((s) => (
               <a
                 key={s.label}
                 href={s.href}
